@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { Logger, ValidationPipe } from '@nestjs/common';
 
 import { AppModule } from './app.module';
@@ -7,7 +8,15 @@ import { envs } from './config';
 async function bootstrap() {
   const logger = new Logger('Main')
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.createMicroservice<MicroserviceOptions>(
+    AppModule,
+    {
+      transport: Transport.TCP,
+      options: {
+        port: envs.PORT,
+      }
+    },
+  );
 
   app.enableShutdownHooks();
   
@@ -19,8 +28,9 @@ async function bootstrap() {
     })
   );
 
-  await app.listen(process.env.PORT ?? 3000);
-  
-  logger.log(`App running on port ${envs.PORT}`);
+  await app.listen();
+
+
+  logger.log(`Products Microservice running on port ${envs.PORT}`);
 }
 bootstrap();
