@@ -1,10 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 
 import { PrismaService } from '../prisma/prisma.service';
-
 import { Product } from '../../generated/prisma/client';
 
 @Injectable()
@@ -22,25 +22,55 @@ export class ProductsService {
     return product;
   }
 
-  findAll({ page, limit }: PaginationDto) {
-    return this.prisma.product.findMany({
+  async findAll(paginationDto: PaginationDto) {
+    const { page, limit } = paginationDto;
+
+    const totalPages = await this.prisma.product.count();
+    const lastPage = Math.ceil(totalPages / limit);
+
+    const products = await this.prisma.product.findMany({
       skip: (page - 1) * limit,
       take: limit,
       orderBy: { id: 'asc' },
     });
+
+    return {
+      data: products,
+      meta: {
+        total: totalPages,
+        page,
+        lastPage,
+      },
+    };
   }
 
-  findOne(id: number) {
-    return this.prisma.product.findUnique({
+  async findOne(id: number) {
+    const product = await this.prisma.product.findUnique({
       where: { id },
     });
+    if (!product) {
+      throw new NotFoundException(`Product with ID ${id} not found`);
+    }
+
+    return product;
   }
 
-  update(id: number, updateProductDto: UpdateProductDto) {
-    return `This action updates a #${id} product`;
+  async update(id: number, updateProductDto: UpdateProductDto) {
+    await this.findOne(id);
+
+    const updatedProduct = await this.prisma.product.update({
+      where: { id },
+      data: updateProductDto,
+    });
+
+    return updatedProduct;
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} product`;
+  async remove(id: number) {
+    await this.findOne(id);
+
+    return this.prisma.product.delete({
+      where: { id },
+    });
   }
 }
