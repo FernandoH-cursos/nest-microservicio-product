@@ -2,10 +2,23 @@ import { Injectable } from '@nestjs/common';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 
+import { PrismaService } from '../prisma/prisma.service';
+
+import { Product } from '../../generated/prisma/client';
+
 @Injectable()
 export class ProductsService {
-  create(createProductDto: CreateProductDto) {
-    return 'This action adds a new product';
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(createProductDto: CreateProductDto): Promise<Product> {
+    const product = await this.prisma.product.create({
+      data: {
+        name: createProductDto.name,
+        price: createProductDto.price,
+      },
+    });
+
+    return product;
   }
 
   findAll() {

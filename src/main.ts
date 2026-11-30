@@ -1,10 +1,15 @@
 import { NestFactory } from '@nestjs/core';
+import { Logger, ValidationPipe } from '@nestjs/common';
+
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
 import { envs } from './config';
 
 async function bootstrap() {
+  const logger = new Logger('Main')
+
   const app = await NestFactory.create(AppModule);
+
+  app.enableShutdownHooks();
   
   app.useGlobalPipes(
     new ValidationPipe({
@@ -14,6 +19,7 @@ async function bootstrap() {
   );
 
   await app.listen(process.env.PORT ?? 3000);
-  console.log(`App running on port ${envs.PORT}`);
+  
+  logger.log(`App running on port ${envs.PORT}`);
 }
 bootstrap();
