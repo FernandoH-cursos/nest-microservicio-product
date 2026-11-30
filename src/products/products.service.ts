@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
 
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -21,8 +22,12 @@ export class ProductsService {
     return product;
   }
 
-  findAll() {
-    return this.prisma.product.findMany({});
+  findAll({ page, limit }: PaginationDto) {
+    return this.prisma.product.findMany({
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: { id: 'asc' },
+    });
   }
 
   findOne(id: number) {
