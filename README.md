@@ -1,132 +1,182 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Products Microservice
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Microservicio de productos hecho con NestJS 12. Se comunica por **TCP** (no expone rutas HTTP) y guarda los datos en SQLite mediante Prisma 7.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Tecnologías
 
-## Description
+- NestJS 12 con `@nestjs/microservices` (transporte TCP)
+- Prisma 7 sobre SQLite, con el adaptador `better-sqlite3`
+- `class-validator` y `class-transformer` para validar los mensajes
+- Joi para validar las variables de entorno
+- Vitest, oxlint y Prettier
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Puesta en marcha
 
-## Project setup
+Requisitos: Node.js y pnpm.
 
-```bash
-$ pnpm install
+1. Instalar las dependencias:
+
+   ```bash
+   pnpm install
+   ```
+
+2. Crear el archivo `.env` a partir de `.env.template`:
+
+   ```bash
+   cp .env.template .env
+   ```
+
+3. Aplicar las migraciones y generar el cliente de Prisma:
+
+   ```bash
+   npx prisma migrate dev
+   npx prisma generate
+   ```
+
+4. Levantar el microservicio en modo desarrollo:
+
+   ```bash
+   pnpm start:dev
+   ```
+
+### Variables de entorno
+
+| Variable       | Obligatoria | Descripción                    | Ejemplo         |
+| -------------- | ----------- | ------------------------------ | --------------- |
+| `PORT`         | Sí          | Puerto TCP del microservicio   | `3001`          |
+| `DATABASE_URL` | Sí          | Ruta de la base de datos SQLite | `file:./dev.db` |
+
+Si falta alguna, la aplicación no arranca.
+
+## Mensajes disponibles
+
+Todos usan el patrón request-response, con un objeto `{ cmd }` como patrón.
+
+| Patrón (`cmd`)      | Datos enviados            | Respuesta                                  |
+| ------------------- | ------------------------- | ------------------------------------------ |
+| `create_product`    | `{ name, price }`         | El producto creado                         |
+| `find_all_products` | `{ page?, limit? }`       | Lista paginada de productos disponibles    |
+| `find_one_product`  | `{ id }`                  | El producto                                |
+| `update_product`    | `{ id, name?, price? }`   | El producto actualizado                    |
+| `delete_product`    | `{ id }`                  | El producto marcado como no disponible     |
+
+### Reglas de validación
+
+- `name`: texto, único.
+- `price`: número mayor o igual que 0, con un máximo de 4 decimales.
+- `page` y `limit`: enteros positivos. Por defecto, `1` y `10`.
+- `id`: en `update_product` debe ser un número positivo. En `find_one_product` y `delete_product` debe ser un entero, y se acepta también como texto numérico.
+- No se admiten propiedades distintas de las indicadas en `create_product`, `update_product` y `find_all_products`.
+
+### Ejemplo de cliente
+
+Desde otra aplicación NestJS o un script de Node con `@nestjs/microservices`:
+
+```ts
+import { ClientProxyFactory, Transport } from '@nestjs/microservices';
+import { firstValueFrom } from 'rxjs';
+
+const client = ClientProxyFactory.create({
+  transport: Transport.TCP,
+  options: { port: 3001 },
+});
+
+const product = await firstValueFrom(
+  client.send({ cmd: 'create_product' }, { name: 'Teclado', price: 25.5 }),
+);
 ```
 
-## Compile and run the project
+Respuesta:
 
-```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+```json
+{
+  "id": 1,
+  "name": "Teclado",
+  "price": 25.5,
+  "available": true,
+  "createdAt": "2026-11-30T12:00:00.000Z",
+  "updatedAt": "2026-11-30T12:00:00.000Z"
+}
 ```
 
-## Run tests
+Respuesta de `find_all_products`:
 
-```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "name": "Teclado",
+      "price": 25.5,
+      "available": true,
+      "createdAt": "2026-11-30T12:00:00.000Z",
+      "updatedAt": "2026-11-30T12:00:00.000Z"
+    }
+  ],
+  "meta": { "total": 1, "page": 1, "lastPage": 1 }
+}
 ```
 
-## Deployment
+### Borrado lógico
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+`delete_product` no elimina el registro: pone `available` en `false`. Ese producto deja de aparecer en `find_all_products`, pero `find_one_product` todavía lo devuelve.
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### Errores
 
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
+Por ahora, cualquier error (datos no válidos, producto inexistente o nombre repetido) llega al cliente con la misma respuesta:
+
+```json
+{ "status": "error", "message": "Internal server error" }
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+El detalle de algunos errores, como el nombre repetido, se puede ver en los logs del servidor.
 
-## Observability
+## Base de datos
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+Modelo `Product`:
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
+| Campo       | Tipo       | Notas                          |
+| ----------- | ---------- | ------------------------------ |
+| `id`        | `Int`      | Clave primaria, autoincremental |
+| `name`      | `String`   | Único                          |
+| `price`     | `Float`    |                                |
+| `available` | `Boolean`  | `true` por defecto, indexado   |
+| `createdAt` | `DateTime` | Fecha de creación              |
+| `updatedAt` | `DateTime` | Fecha de última actualización  |
 
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+Después de modificar `prisma/schema.prisma`:
 
 ```bash
-$ npx @nestjs/observe link
+npx prisma migrate dev --name <nombre>
+npx prisma generate
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+El cliente de Prisma se genera en `generated/prisma/`, que no se sube a Git.
 
-Or do it by hand:
+## Scripts
 
-```bash
-$ pnpm install @nestjs/observe
+| Comando           | Descripción                          |
+| ----------------- | ------------------------------------ |
+| `pnpm start:dev`  | Servidor en modo watch               |
+| `pnpm build`      | Compila el proyecto en `dist/`       |
+| `pnpm start:prod` | Ejecuta la versión compilada         |
+| `pnpm lint`       | Revisa el código con oxlint          |
+| `pnpm format`     | Formatea `src/` y `test/`            |
+| `pnpm test`       | Pruebas unitarias (`*.spec.ts`)      |
+| `pnpm test:e2e`   | Pruebas e2e (`test/*.e2e-spec.ts`)   |
+
+> `pnpm test:e2e` falla actualmente: `test/app.e2e-spec.ts` sigue siendo la prueba HTTP de la plantilla inicial.
+
+## Estructura
+
+```text
+prisma/            Esquema y migraciones
+src/
+├── common/        DTOs compartidos (paginación)
+├── config/        Carga y validación de variables de entorno
+├── prisma/        PrismaService y PrismaModule
+├── products/      Controlador, servicio y DTOs de productos
+├── app.module.ts
+└── main.ts        Arranque del microservicio TCP
+test/              Pruebas e2e
 ```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
