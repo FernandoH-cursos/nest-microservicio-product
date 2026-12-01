@@ -57,11 +57,13 @@ export class ProductsService {
   }
 
   async update(id: number, updateProductDto: UpdateProductDto) {
+    const { id: _, ...updateData } = updateProductDto;
+
     await this.findOne(id);
 
     const updatedProduct = await this.prisma.product.update({
       where: { id },
-      data: updateProductDto,
+      data: updateData,
     });
 
     return updatedProduct;
