@@ -1,4 +1,4 @@
-import { Controller, Body, Param, Query, ParseIntPipe } from '@nestjs/common';
+import { Controller, ParseIntPipe } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 
 import { ProductsService } from './products.service';
