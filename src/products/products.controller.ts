@@ -46,6 +46,6 @@ export class ProductsController {
 
   @MessagePattern({ cmd: 'validate_products' })
   validateProducts(@Payload() ids: number[]) {
-    this.productsService.validateProducts(ids);
+    return this.productsService.validateProducts(ids);
   }
 }

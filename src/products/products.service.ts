@@ -91,16 +91,16 @@ export class ProductsService {
 
   async validateProducts(ids: number[]) {
     const uniqueIds = Array.from(new Set(ids));
-
+    
     const products = await this.prisma.product.findMany({
       where: {
         id: {
-          in: ids,
+          in: uniqueIds,
         }
       }
     });
 
-    if (products.length !== ids.length) {
+    if (products.length !== uniqueIds.length) {
       throw new RpcException({
         message: 'Some products were not found',
         status: HttpStatus.BAD_REQUEST,
